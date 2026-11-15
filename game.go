@@ -31,13 +31,15 @@ func NewGame() *Game {
 	player := ebiten.NewImage(tileSize-8, tileSize-8)
 	player.Fill(color.RGBA{200, 200, 60, 255})
 
+	tiles, startX, startY := NewMap()
+
 	return &Game{
-		playerX:   gridW / 2,
-		playerY:   gridH / 2,
+		playerX:   startX,
+		playerY:   startY,
 		floorImg:  floor,
 		playerImg: player,
 		wallImg:   wall,
-		tiles:     NewMap(),
+		tiles:     tiles,
 	}
 
 }
