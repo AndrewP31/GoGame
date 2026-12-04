@@ -3,7 +3,10 @@ package main
 import (
 	"image/color"
 
+	"fmt"
+
 	"github.com/hajimehoshi/ebiten/v2"
+	"github.com/hajimehoshi/ebiten/v2/ebitenutil"
 	"github.com/hajimehoshi/ebiten/v2/inpututil"
 )
 
@@ -14,11 +17,18 @@ const (
 )
 
 type Game struct {
-	playerX, playerY int
-	floorImg         *ebiten.Image
-	playerImg        *ebiten.Image
-	tiles            [][]TileType
-	wallImg          *ebiten.Image
+	playerX, playerY                 int
+	floorImg                         *ebiten.Image
+	playerImg                        *ebiten.Image
+	tiles                            [][]TileType
+	wallImg                          *ebiten.Image
+	enemies                          []*Enemy
+	enemyImg                         *ebiten.Image
+	playerDmg, playerMaxHP, playerHP int
+	gameOver                         bool
+	level, defeats, lifesteal        int
+	choosingUpgrade                  bool
+	upgradeChoices                   []Upgrade
 }
 
 func NewGame() *Game {
@@ -31,20 +41,39 @@ func NewGame() *Game {
 	player := ebiten.NewImage(tileSize-8, tileSize-8)
 	player.Fill(color.RGBA{200, 200, 60, 255})
 
+	enemy := ebiten.NewImage(tileSize-8, tileSize-8)
+	enemy.Fill(color.RGBA{255, 0, 0, 255})
+
 	tiles, startX, startY := NewMap()
 
 	return &Game{
-		playerX:   startX,
-		playerY:   startY,
-		floorImg:  floor,
-		playerImg: player,
-		wallImg:   wall,
-		tiles:     tiles,
+		playerX:     startX,
+		playerY:     startY,
+		floorImg:    floor,
+		playerImg:   player,
+		wallImg:     wall,
+		tiles:       tiles,
+		enemies:     SpawnEnemies(tiles, startX, startY),
+		enemyImg:    enemy,
+		playerHP:    playerStartHP,
+		playerMaxHP: playerStartHP,
+		playerDmg:   playerStartDmg,
+		level:       1,
 	}
 
 }
 
 func (g *Game) Update() error {
+
+	if g.gameOver {
+		return nil
+	}
+
+	if g.choosingUpgrade {
+		g.handleUpgradeInput()
+		return nil
+	}
+
 	dx, dy := 0, 0
 
 	//grid movement
@@ -59,11 +88,31 @@ func (g *Game) Update() error {
 		dy = 1
 	}
 
+	turnTaken := false
+
 	if dx != 0 || dy != 0 {
 		nx, ny := g.playerX+dx, g.playerY+dy
-		if g.isInBounds(nx, ny) {
+
+		if enemy := enemyAt(g.enemies, nx, ny); enemy != nil {
+			g.attackEnemy(enemy) //attack when bumping enemy
+			turnTaken = true
+		} else if g.isInBounds(nx, ny) {
 			g.playerX, g.playerY = nx, ny
+			turnTaken = true
 		}
+	}
+
+	//space to wait a turn
+	if inpututil.IsKeyJustPressed(ebiten.KeySpace) {
+		turnTaken = true
+	}
+
+	if turnTaken {
+		g.moveEnemies()
+	}
+
+	if g.playerHP <= 0 {
+		g.gameOver = true
 	}
 
 	return nil
@@ -90,11 +139,33 @@ func (g *Game) Draw(screen *ebiten.Image) {
 		}
 	}
 
+	//enemies
+	for _, e := range g.enemies {
+		options := &ebiten.DrawImageOptions{}
+		options.GeoM.Translate(float64(e.X*tileSize+4), float64(e.Y*tileSize+4))
+		screen.DrawImage(g.enemyImg, options)
+	}
+
 	//player
 	options := &ebiten.DrawImageOptions{}
 	options.GeoM.Translate(float64(g.playerX*tileSize+4), float64(g.playerY*tileSize+4))
 	screen.DrawImage(g.playerImg, options)
 
+	//show player hp, attack damage, level, and enemies left
+	ebitenutil.DebugPrint(screen, fmt.Sprintf("HP: %d / %d Attack: %d Lvl: %d Enemies: %d", g.playerHP, g.playerMaxHP, g.playerDmg, g.level, len(g.enemies)))
+
+	//level up screen
+	if g.choosingUpgrade && !g.gameOver {
+		ebitenutil.DebugPrintAt(screen, "LEVEL UP! Press 1, 2, or 3:", 150, 120)
+		for i, u := range g.upgradeChoices {
+			ebitenutil.DebugPrintAt(screen, fmt.Sprintf(("(%d) %s"), i+1, u.Description), 150, 150+i*20)
+		}
+	}
+
+	//game over text
+	if g.gameOver {
+		ebitenutil.DebugPrintAt(screen, "GAME OVER", gridW*tileSize/2-30, gridH*tileSize/2)
+	}
 }
 
 func (g *Game) Layout(outsideWidth, outsideHeight int) (int, int) {
