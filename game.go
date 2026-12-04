@@ -29,6 +29,7 @@ type Game struct {
 	level, defeats, lifesteal        int
 	choosingUpgrade                  bool
 	upgradeChoices                   []Upgrade
+	won                              bool
 }
 
 func NewGame() *Game {
@@ -66,6 +67,10 @@ func NewGame() *Game {
 func (g *Game) Update() error {
 
 	if g.gameOver {
+		//restart the game if R is pressed with refreshed map, enemies, and stats
+		if inpututil.IsKeyJustPressed(ebiten.KeyR) {
+			*g = *NewGame()
+		}
 		return nil
 	}
 
@@ -113,6 +118,9 @@ func (g *Game) Update() error {
 
 	if g.playerHP <= 0 {
 		g.gameOver = true
+	} else if len(g.enemies) == 0 {
+		g.gameOver = true
+		g.won = true
 	}
 
 	return nil
@@ -164,7 +172,11 @@ func (g *Game) Draw(screen *ebiten.Image) {
 
 	//game over text
 	if g.gameOver {
-		ebitenutil.DebugPrintAt(screen, "GAME OVER", gridW*tileSize/2-30, gridH*tileSize/2)
+		msg := "GAME OVER"
+		if g.won {
+			msg = "YOU WIN!"
+		}
+		ebitenutil.DebugPrintAt(screen, msg+" - Press R to reset", gridW*tileSize/2-90, gridH*tileSize/2)
 	}
 }
 

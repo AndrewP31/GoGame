@@ -1,7 +1,7 @@
 package main
 
 const (
-	playerStartHP  = 15
+	playerStartHP  = 10
 	playerStartDmg = 1
 	enemyDmg       = 1
 )
