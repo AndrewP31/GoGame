@@ -4,7 +4,7 @@ Andrew Pfohl
 CSC461
 DSU
 GoGame
-
+https://github.com/AndrewP31/GoGame
 
 project description, required software, dependencies, setup instructions, how to run the project, and GitHub repository link.
 
